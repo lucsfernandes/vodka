@@ -2,10 +2,12 @@
 //! gamepad and the keyboard, both connected from the start to the end.
 //!
 //! The host's pads (host slots 0-3) come from SDL3 when its DLL is there
-//! and starts (`sdl`: XInput's pads and the DualShock 4 and DualSense
-//! too), else from XInput (`host`). Every poll they are joined into the one
-//! gamepad ([`merged`]), with the keyboard's and mouse's stand-in presses
-//! on top (`FALLBACK_BUTTONS`, or `mnk` with a bindings file). The title
+//! and starts (`sdl`: XInput's pads and the DualShock 4, DualSense and
+//! DirectInput pads such as 8BitDo's too), else from XInput (`host`); either
+//! way the log says which 8BitDo pads are left unread (`eightbitdo`). Every
+//! poll they are joined into the one gamepad ([`merged`]), with the
+//! keyboard's and mouse's stand-in presses on top (`FALLBACK_BUTTONS`, or
+//! `mnk` with a bindings file). The title
 //! is one player's: which host slot a pad sits in, what else the host lists
 //! as a pad ahead of it (a keyboard's analog-joystick interface, a virtual
 //! pad), and a pad that sleeps, goes and comes back in another slot are
@@ -31,6 +33,7 @@ use super::xasync::{E_INVALIDARG, E_NOTIMPL};
 use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
+mod eightbitdo;
 mod feedback;
 mod haptics;
 pub(crate) mod menumouse;
@@ -2054,12 +2057,17 @@ fn host() -> Box<dyn Source> {
             "host pads: from XInput; LARP_SDL={} skips SDL3.dll (unset LARP_SDL to use SDL again)",
             asked.as_deref().unwrap_or_default().trim()
         );
+        eightbitdo::note_xinput("LARP_SDL skips SDL3.dll");
         return Box::new(host::Host::default());
     }
     match sdl::start() {
         Ok(sdl) => sdl,
         Err(why) => {
-            tracing::warn!("host pads: from XInput, which sees no DualShock 4 or DualSense: {why}");
+            tracing::warn!(
+                "host pads: from XInput, which sees no DualShock 4, DualSense or DirectInput pad \
+                 (an 8BitDo pad outside its X-input mode): {why}"
+            );
+            eightbitdo::note_xinput("SDL3.dll did not start");
             Box::new(host::Host::default())
         }
     }

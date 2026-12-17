@@ -1,5 +1,9 @@
 //! Host pads through SDL3's gamepad API: XInput's pads, and those XInput
-//! does not see, the DualShock 4 and the DualSense over USB and Bluetooth.
+//! does not see, the DualShock 4 and the DualSense over USB and Bluetooth
+//! and DirectInput pads such as 8BitDo's outside their X-input mode (the
+//! Ultimate 2C Wired from SDL 3.4.22). Which 8BitDo pads SDL opened and which
+//! it did not is logged once, [`NOTE_8BITDO_AFTER`] after SDL starts
+//! (`super::eightbitdo`).
 //! `SDL3.dll` is loaded at run time from the folder `LARP_SDL_PATH` names,
 //! else from beside the executable; without it, or when SDL's gamepads do
 //! not start, the pads come from XInput (`super::host`). The keyboard is
@@ -54,6 +58,10 @@ const RUMBLE_RESEND: Duration = Duration::from_secs(1);
 /// A trigger at least this far down (of 32767) counts as down in the edge
 /// lines: half way, as XInput's 128 of 255.
 const TRIGGER_DOWN: i16 = 16384;
+/// How long after SDL starts the 8BitDo pads present are checked against
+/// those SDL opened: SDL's HIDAPI drivers can list a pad a little after
+/// `SDL_Init`.
+const NOTE_8BITDO_AFTER: Duration = Duration::from_secs(2);
 
 const SDL_INIT_GAMEPAD: u32 = 0x2000;
 
@@ -167,6 +175,8 @@ api! {
     close_gamepad: c"SDL_CloseGamepad" => unsafe extern "C" fn(Gamepad),
     gamepad_connected: c"SDL_GamepadConnected" => unsafe extern "C" fn(Gamepad) -> bool,
     get_gamepad_name: c"SDL_GetGamepadName" => unsafe extern "C" fn(Gamepad) -> *const c_char,
+    get_gamepad_vendor: c"SDL_GetGamepadVendor" => unsafe extern "C" fn(Gamepad) -> u16,
+    get_gamepad_product: c"SDL_GetGamepadProduct" => unsafe extern "C" fn(Gamepad) -> u16,
     get_gamepad_button: c"SDL_GetGamepadButton" => unsafe extern "C" fn(Gamepad, c_int) -> bool,
     get_gamepad_axis: c"SDL_GetGamepadAxis" => unsafe extern "C" fn(Gamepad, c_int) -> i16,
     rumble_gamepad: c"SDL_RumbleGamepad" => unsafe extern "C" fn(Gamepad, u16, u16, u32) -> bool,
@@ -376,6 +386,9 @@ struct Pad {
     id: u32,
     gamepad: Gamepad,
     name: String,
+    /// The USB vendor and product id, 0 when SDL does not know them.
+    vendor: u16,
+    product: u16,
     raw: Raw,
     /// The speeds being held, and when they were last sent.
     rumble: Option<(Motors, Instant)>,
@@ -451,6 +464,11 @@ struct Thread<'a> {
     refused: Vec<u32>,
     /// SDL refused a rumble (said once).
     rumble_refused: bool,
+    /// SDL's version and path, for the log.
+    what: String,
+    /// When SDL started; the 8BitDo pads are checked once,
+    /// [`NOTE_8BITDO_AFTER`] later, then this is `None`.
+    note_8bitdo_from: Option<Instant>,
 }
 
 /// The thread that owns SDL: starts it, tells `ready` how it went, then
@@ -470,6 +488,8 @@ fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
         changes: [0; PADS],
         refused: Vec::new(),
         rumble_refused: false,
+        what: what.clone(),
+        note_8bitdo_from: Some(Instant::now()),
     };
     // The first poll sees the pads there are.
     thread.tick();
@@ -491,6 +511,26 @@ impl Thread<'_> {
         self.plug();
         self.read();
         self.rumble();
+        self.note_8bitdo();
+    }
+
+    /// Once, [`NOTE_8BITDO_AFTER`] after SDL started: logs which 8BitDo pads
+    /// present SDL opened and which it did not.
+    fn note_8bitdo(&mut self) {
+        if self
+            .note_8bitdo_from
+            .is_none_or(|from| from.elapsed() < NOTE_8BITDO_AFTER)
+        {
+            return;
+        }
+        self.note_8bitdo_from = None;
+        let opened: Vec<(u16, u16)> = self
+            .pads
+            .iter()
+            .flatten()
+            .map(|pad| (pad.vendor, pad.product))
+            .collect();
+        super::eightbitdo::note_sdl(&self.what, &opened);
     }
 
     /// Closes the pads that went, opens those that came.
@@ -533,13 +573,26 @@ impl Thread<'_> {
             }
             // SAFETY: an open gamepad; its name or null.
             let name = unsafe { text((self.api.get_gamepad_name)(gamepad)) };
+            // SAFETY: an open gamepad.
+            let (vendor, product) = unsafe {
+                (
+                    (self.api.get_gamepad_vendor)(gamepad),
+                    (self.api.get_gamepad_product)(gamepad),
+                )
+            };
             let is_playstation = is_playstation_name(&name);
-            tracing::info!(slot, is_playstation, "host pads: connected: {name}");
+            tracing::info!(
+                slot,
+                is_playstation,
+                "host pads: connected: {name} ({vendor:04X}:{product:04X})"
+            );
             let raw = Raw::read(&self.api, gamepad);
             self.pads[slot] = Some(Pad {
                 id,
                 gamepad,
                 name,
+                vendor,
+                product,
                 raw,
                 rumble: None,
             });

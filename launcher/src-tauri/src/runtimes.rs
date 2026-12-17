@@ -108,18 +108,18 @@ const PACKAGES: &[Package] = &[
     },
     Package {
         id: "sdl",
-        title: "SDL3 3.4.20",
+        title: "SDL3 3.4.22",
         detail: "Window and controller support.",
         folder: "",
         source: Source::Archive {
-            url: "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip",
+            url: "https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22-win32-x64.zip",
             pin: None,
         },
         members: &[
             Member::new(
                 "SDL3.dll",
                 "SDL3.dll",
-                "66844F10251CC1C10619ED5D8E4E3224F564900EE6D69BA87D63DE782ADDAE40",
+                "6CFFCF8ABEA2D0368AC7685E1E9BDF02A4F8D02BC33F623801F5898DE70C9AA1",
             ),
             Member::new(
                 "sdl3-license.txt",

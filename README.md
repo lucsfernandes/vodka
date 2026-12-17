@@ -35,6 +35,8 @@ With multiple controllers connected, Auto checks for duplicate input from remapp
 
 If a PlayStation controller does not respond, install **SDL3** under **Runtimes** and choose **SDL** under **Settings → Controls → DualSense Controller → PlayStation input**. Restart the game. **Native** gives the controller priority and pauses other controllers while it reports input. **Auto** respects your existing environment overrides. Switching input modes keeps your saved trigger and vibration preferences.
 
+An 8BitDo controller in its X-input mode works as an Xbox controller. In DirectInput or Bluetooth mode, Windows lists it as a generic game controller, which only SDL reads: install **SDL3** under **Runtimes** (3.4.22 or newer for the Ultimate 2C Wired) and restart the game. The log names each connected 8BitDo controller and says whether it is read.
+
 If the mouse pointer stays visible while you use a controller, try setting `LARP_HIDE_PAD_CURSOR=1`. You can also edit `bindings.ini` during play. The game reloads saved changes automatically.
 
 ### GUI launcher
