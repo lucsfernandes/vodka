@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.8 - 8BitDo controllers over USB and SDL3 3.4.22
+
+**Upgrade from v0.7.7.** No shader, pipeline or cache changes: keep the cache, no translation pass is needed. Reinstall **SDL3** under **Runtimes** to get 3.4.22.
+
+### Controls
+- Pin SDL3 3.4.22 in the launcher and `get-runtimes.ps1`. Its HIDAPI driver reads the 8BitDo Ultimate 2C Wired (2DC8:301D) in DirectInput mode, which XInput and SDL 3.4.20 do not.
+- Detect 8BitDo controllers outside their X-input mode. The log names each one with its USB ids and says whether SDL opened it, or what reads it: SDL3 3.4.22 or newer, or the controller's X-input mode. SDL's connection lines now carry vendor and product ids.
+
 ## 0.7.7 - Shareable profiles, Photo Mode PNGs and GPU-specific shader caching
 
 **Upgrade from v0.7.6.** Keep the cache and allow one shader translation pass, pipeline preparation and a startup manifest refresh. VSH5 translations use new keys. Compatible driver PSO blobs remain reusable. With matching verified GPU profiles, future releases can keep unchanged shader outputs warm. Water replacements, pixel discard cleanup and Radeon translation changes can require new pipelines.
